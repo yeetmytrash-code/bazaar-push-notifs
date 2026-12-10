@@ -167,20 +167,64 @@ public class BazaarNotificationsMod implements ClientModInitializer {
     public Watchlist watchlist() { return watchlist; }
 
     // ---- Persistence ----------------------------------------------------------
-    private Path storeFile() {
+    // Watchlist is stored in the SHARED config at %APPDATA%/BazaarNotify/config.properties
+    // so the standalone API watcher (runs without Minecraft) sees the same designated items.
+    private Path legacyFile() {
         return Path.of(System.getProperty("user.home"), ".bazaar-notifications.txt");
     }
 
+    private Path sharedConfigFile() {
+        String appdata = System.getenv("APPDATA");
+        java.nio.file.Path base = appdata != null
+                ? java.nio.file.Path.of(appdata)
+                : Path.of(System.getProperty("user.home"), ".config");
+        return base.resolve("BazaarNotify").resolve("config.properties");
+    }
+
     public void saveWatchlist() {
+        Path shared = sharedConfigFile();
         try {
-            Files.write(storeFile(), watchlist.copy(), StandardCharsets.UTF_8);
+            Files.createDirectories(shared.getParent());
+            java.util.Properties props = new java.util.Properties();
+            if (Files.exists(shared)) {
+                try (var in = Files.newInputStream(shared)) { props.load(in); }
+            }
+            // Rewrite only our item.* keys; leave username/api_key/poll_seconds intact.
+            new ArrayList<>(props.stringPropertyNames()).stream()
+                    .filter(k -> k.startsWith("item."))
+                    .forEach(props::remove);
+            for (String id : watchlist.copy()) props.setProperty("item." + id, "true");
+            try (var out = Files.newOutputStream(shared)) {
+                props.store(out, "BazaarNotify shared config (edited from in-game mod)");
+            }
+        } catch (IOException e) {
+            LOGGER.warn("Could not save shared watchlist", e);
+        }
+        // Legacy per-file copy kept for backwards compatibility.
+        try {
+            Files.write(legacyFile(), watchlist.copy(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             LOGGER.warn("Could not save watchlist", e);
         }
     }
 
     private void loadWatchlist() {
-        Path p = storeFile();
+        // Prefer the shared config; fall back to / merge with the legacy file.
+        Path shared = sharedConfigFile();
+        if (Files.exists(shared)) {
+            java.util.Properties props = new java.util.Properties();
+            try (var in = Files.newInputStream(shared)) {
+                props.load(in);
+                for (String key : props.stringPropertyNames()) {
+                    if (key.startsWith("item.") && Boolean.parseBoolean(props.getProperty(key))) {
+                        watchlist.add(key.substring("item.".length()));
+                    }
+                }
+            } catch (IOException e) {
+                LOGGER.warn("Could not load shared config", e);
+            }
+        }
+        Path p = legacyFile();
         if (!Files.exists(p)) return;
         try {
             for (String line : Files.readAllLines(p, StandardCharsets.UTF_8)) {

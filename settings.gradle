@@ -9,4 +9,8 @@ pluginManagement {
     }
 }
 
-rootProject.name = 'bazaar-notifications'
+rootProject.name = 'bazaar-notifications'          // Fabric mod (root project)
+
+// Standalone, Minecraft-free watcher that runs off the Hypixel API.
+include 'standalone'
+project(':standalone').buildFileName = 'build.gradle'

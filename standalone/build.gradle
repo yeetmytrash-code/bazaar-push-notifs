@@ -1,0 +1,35 @@
+plugins {
+    id 'application'
+}
+
+group = 'dev.bazarnotif'
+version = '2.0.0'
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+application {
+    mainClass = 'dev.bazarnotif.standalone.BazaarWatcher'
+}
+
+// Build a single self-contained runnable jar: build/libs/bazaar-watcher-2.0.0-all.jar
+tasks.register('fatJar', Jar) {
+    archiveClassifier = 'all'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest {
+        attributes 'Main-Class': 'dev.bazarnotif.standalone.BazaarWatcher'
+    }
+    from sourceSets.main.output
+    dependsOn configurations.runtimeClasspath
+    from {
+        configurations.runtimeClasspath.findAll { it.name.endsWith('.jar') }.collect { zipTree(it) }
+    }
+}
+
+build.dependsOn fatJar
