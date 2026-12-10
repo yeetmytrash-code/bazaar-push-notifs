@@ -11,7 +11,7 @@ cd /d "%~dp0"
 
 if not exist "standalone\build\libs\bazaar-watcher-2.0.0-all.jar" (
     echo Building bazaar-watcher.jar ...
-    call gradlew.bat :standalone:fatJar || goto :error
+    call build-watcher.bat || goto :error
 )
 
 start "BazaarOrderWatcher" /min javaw -jar "standalone\build\libs\bazaar-watcher-2.0.0-all.jar"

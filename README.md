@@ -41,7 +41,7 @@ the actual "Your Orders" screen. Both programs share one watchlist file.
 ### Build & run (Windows)
 ```bat
 :: from the repo root, JDK 17+ installed
-gradlew.bat :standalone:fatJar
+build-watcher.bat
 java -jar standalone\build\libs\bazaar-watcher-2.0.0-all.jar help
 
 :: typical setup
